@@ -1,0 +1,22 @@
+- name: package installation
+  block: 
+
+    - name: Update packages
+      apt:
+        update_cache: yes
+        upgrade: true
+      become: true
+
+    - name: Installing Base Packages
+      apt:
+        name: "{{ packages }}"
+        state: latest
+      become: true
+      vars:
+        packages:
+          - acl
+          - git
+          - curl
+          - wget
+          - ssh-import-id
+          - iw

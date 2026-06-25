@@ -1,0 +1,64 @@
+- name: Determine package manager
+  ansible.builtin.set_fact:
+    package_manager: >-
+      {%- if ansible_os_family == 'Debian' -%} apt
+      {%- elif ansible_os_family == 'RedHat' -%} dnf
+      {%- elif ansible_os_family == 'Suse' -%} zypper
+      {%- elif ansible_os_family == 'Archlinux' -%} pacman
+      {%- elif ansible_os_family == 'Alpine' -%} apk
+      {%- else -%} unknown
+      {%- endif -%}
+
+- name: Fail if package manager is unknown
+  ansible.builtin.fail:
+    msg: "Unsupported OS family: {{ ansible_os_family }}"
+  when: package_manager == 'unknown'
+
+- name: Update and upgrade packages (Debian-based)
+  ansible.builtin.apt:
+    upgrade: yes
+    update_cache: yes
+  when: package_manager == 'apt'
+
+- name: Update and upgrade packages (RedHat-based)
+  ansible.builtin.dnf:
+    name: '*'
+    state: latest
+  when: package_manager == 'dnf'
+
+- name: Update and upgrade packages (Suse-based)
+  ansible.builtin.zypper:
+    name: '*'
+    state: latest
+  when: package_manager == 'zypper'
+
+- name: Update and upgrade packages (Arch-based)
+  ansible.builtin.pacman:
+    update_cache: yes
+    upgrade: yes
+  when: package_manager == 'pacman'
+
+- name: Update and upgrade packages (Alpine-based)
+  ansible.builtin.apk:
+    upgrade: yes
+  when: package_manager == 'apk'
+
+- name: Remove unused dependencies (Debian-based)
+  ansible.builtin.apt:
+    autoremove: yes
+  when: package_manager == 'apt'
+
+- name: Remove unused dependencies (RedHat-based)
+  ansible.builtin.dnf:
+    autoremove: yes
+  when: package_manager == 'dnf'
+
+- name: Clean up package cache (Debian-based)
+  ansible.builtin.apt:
+    autoclean: yes
+  when: package_manager == 'apt'
+
+- name: Clean up package cache (RedHat-based)
+  ansible.builtin.dnf:
+    clean: all
+  when: package_manager == 'dnf'

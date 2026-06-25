@@ -1,0 +1,66 @@
+- name: Create New User
+  block:
+    - name: Check if user exists
+      ansible.builtin.command: id "{{ username }}"
+      register: user_check
+      ignore_errors: true
+
+    - name: Prompt for password if user does not exist
+      pause:
+        prompt: "Password for initial user"
+        echo: no
+      register: user_pass_raw
+      when: user_check.rc != 0
+
+    - name: Prompt to confirm password
+      pause:
+        prompt: "Confirm password"
+        echo: no
+      register: confirm_pass_raw
+      when: user_check.rc != 0
+
+    - name: Set user_pass and confirm_pass
+      set_fact:
+        user_pass: "{{ user_pass_raw.user_input }}"
+        confirm_pass: "{{ confirm_pass_raw.user_input }}"
+      when: user_check.rc != 0
+
+    - name: Fail if passwords do not match
+      ansible.builtin.fail:
+        msg: "Passwords do not match!"
+      when:
+        - user_check.rc != 0
+        - user_pass != confirm_pass
+
+    - name: Set fact for whether user needs to be created
+      set_fact:
+        user_needed: "{{ user_check.rc != 0 }}"
+
+- name: create user
+  when: user_needed | bool
+  block:
+    - name: Add user
+      ansible.builtin.user:
+        name: "{{ username }}"
+        shell: /bin/bash
+        password: "{{ user_pass | password_hash('sha512') }}"
+        create_home: yes
+      become: true
+
+    - name: Add user to sudo
+      ansible.builtin.user:
+        name: "{{ username }}"
+        groups: sudo
+        append: yes
+      become: true
+
+- name: import ssh keys
+  block:
+
+    - name: Import user ssh keys
+      command: "ssh-import-id -o /home/{{ username }}/.ssh/authorized_keys gh:{{ github_user }}"
+      become: true
+
+    - name: Chown authorized_keys file
+      command: "chown -R {{ username }}:{{ username }} /home/{{ username }}/.ssh"
+      become: true
